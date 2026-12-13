@@ -1,0 +1,17 @@
+[Unit]
+Description=Discord analytics collector and dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vitor
+WorkingDirectory=/home/vitor/development/discord-bot
+EnvironmentFile=/home/vitor/development/discord-bot/.env
+ExecStart=/home/vitor/.local/bin/uv run discord-analytics
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
