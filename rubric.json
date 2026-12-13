@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "variables": [
+    {
+      "name": "collaboration",
+      "description": "Helps other members and builds on their work.",
+      "anchors": {
+        "1": "Ignores questions and works alone.",
+        "3": "Answers questions when asked.",
+        "5": "Builds on other members' work and unblocks them."
+      }
+    },
+    {
+      "name": "communication",
+      "description": "Writes clear and useful messages.",
+      "anchors": {
+        "1": "Messages are unclear or off-topic.",
+        "3": "Messages are clear in most cases.",
+        "5": "Messages are clear, concise, and easy to act on."
+      }
+    },
+    {
+      "name": "initiative",
+      "description": "Starts useful work without a request.",
+      "anchors": {
+        "1": "Only reacts when prompted.",
+        "3": "Suggests useful next steps.",
+        "5": "Starts work that others adopt."
+      }
+    },
+    {
+      "name": "depth",
+      "description": "Shows technical or domain knowledge.",
+      "anchors": {
+        "1": "Makes claims without support.",
+        "3": "Explains standard solutions.",
+        "5": "Explains trade-offs and edge cases with evidence."
+      }
+    }
+  ]
+}
