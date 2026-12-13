@@ -157,6 +157,7 @@ def main() -> None:
         settings.judge_model,
         settings.judge_api_key,
         settings.judge_timeout,
+        settings.judge_max_tokens,
     )
     try:
         with closing(connect(settings.database_path)) as connection:

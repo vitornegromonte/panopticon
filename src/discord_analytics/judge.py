@@ -135,8 +135,10 @@ class Judge:
         model: str,
         api_key: str = "ollama",
         timeout: float = 180.0,
+        max_tokens: int = 1500,
     ) -> None:
         self._model = model
+        self._max_tokens = max_tokens
         self._client = httpx.Client(
             base_url=base_url.rstrip("/") + "/",
             timeout=timeout,
@@ -177,7 +179,7 @@ class Judge:
                     {"role": "user", "content": prompt},
                 ],
                 "temperature": 0,
-                "max_tokens": 1500,
+                "max_tokens": self._max_tokens,
                 "response_format": {"type": "json_object"},
             },
         )

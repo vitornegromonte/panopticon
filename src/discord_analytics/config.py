@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     judge_model: str = "qwen3:8b"
     judge_api_key: str = "ollama"
     judge_timeout: float = 180.0
+    judge_max_tokens: int = 1500
 
     backfill_days: int = 90
 

@@ -56,6 +56,26 @@ Start Ollama first, or set `JUDGE_BASE_URL` to another OpenAI-compatible
 endpoint. Set `JUDGE_MODEL` to the model name. A local 4B to 8B model works for
 small servers. Large batches on CPU are slow.
 
+### Use Gemini
+
+Gemini has an OpenAI-compatible endpoint. The same client works without code
+changes. Get a key from Google AI Studio, then set these values in `.env`:
+
+```sh
+JUDGE_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+JUDGE_MODEL=gemini-2.5-flash
+JUDGE_API_KEY=your-google-ai-studio-key
+JUDGE_MAX_TOKENS=8192
+```
+
+Gemini counts thinking tokens against the output cap. Keep the cap high, or the
+reply can be empty. Check the current model list, because Google retires old
+model names.
+
+Gemini is a cloud service. Each request sends member messages to Google. Check
+the data-use terms of your tier and tell members before you send content. The
+free tier has rate limits. The evaluator sends one request per member.
+
 ## Dashboard
 
 The dashboard shows:
