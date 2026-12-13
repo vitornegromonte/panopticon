@@ -1,0 +1,10 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    ".agents/base/AGENT.md",
+    ".agents/project/AGENT.md",
+    ".agents/python/AGENT.md",
+    ".agents/fastapi/AGENT.md",
+    ".agents/testing/AGENT.md"
+  ]
+}
