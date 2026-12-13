@@ -1,0 +1,8 @@
+# Remembered by agent-init. Edit freely; `agent-init set <key> <value>` changes answers.
+targets = ["claude"]
+subagents = true
+skip = []
+
+[answers]
+js_test = "bun run test"
+python_test = "uv run pytest"
