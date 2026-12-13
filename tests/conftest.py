@@ -6,6 +6,7 @@ import pytest
 
 from discord_analytics.db import MessageStore, init_db
 from discord_analytics.models import MessageRecord
+from discord_analytics.services import AnalyticsService
 
 
 @pytest.fixture
@@ -20,6 +21,11 @@ def store(db_path: Path) -> Iterator[MessageStore]:
     message_store = MessageStore(db_path)
     yield message_store
     message_store.close()
+
+
+@pytest.fixture
+def service(db_path: Path) -> AnalyticsService:
+    return AnalyticsService(db_path)
 
 
 @pytest.fixture
