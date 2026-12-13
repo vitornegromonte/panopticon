@@ -1,4 +1,4 @@
-# Discord Analytics
+# 👁️ Panopticon - Discord Analytics
 
 A Discord bot collects messages from one server. A dashboard shows activity and
 collaboration. A small language model (SLM) can score members against a rubric.
