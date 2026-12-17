@@ -1,0 +1,12 @@
+{
+  "name": "Panopticon",
+  "short_name": "Panopticon",
+  "description": "Análise de atividade e colaboração de um servidor Discord.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fffbef",
+  "theme_color": "#fffbef",
+  "icons": [{ "src": "/static/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

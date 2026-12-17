@@ -23,6 +23,8 @@ from .schemas import (
     NetworkNode,
     Overview,
     Score,
+    ScorePoint,
+    Totals,
     UserCount,
 )
 
@@ -103,14 +105,32 @@ class AnalyticsService:
             ).fetchall()
 
         daily_counts = {str(row["day"]): int(row["count"]) for row in daily_rows}
+        previous_cutoff = _cutoff_ms(days * 2)
+        with closing(connect(self._path)) as connection:
+            previous = _window_totals(connection, previous_cutoff, cutoff)
+            previous_rows = connection.execute(
+                """
+                SELECT date(created_at / 1000, 'unixepoch') AS day, COUNT(*) AS count
+                FROM messages
+                WHERE created_at >= ? AND created_at < ? AND is_bot = 0
+                GROUP BY day
+                """,
+                (previous_cutoff, cutoff),
+            ).fetchall()
+        previous_counts = {str(row["day"]): int(row["count"]) for row in previous_rows}
         return Overview(
             days=days,
             total_messages=int(totals["total"]) if totals is not None else 0,
             active_users=int(totals["users"]) if totals is not None else 0,
             active_channels=int(totals["channels"]) if totals is not None else 0,
             avg_length=float(totals["avg_length"] or 0.0) if totals is not None else 0.0,
+            previous=previous,
             daily=[
                 DailyCount(date=day, count=daily_counts.get(day, 0)) for day in _day_range(days)
+            ],
+            previous_daily=[
+                DailyCount(date=day, count=previous_counts.get(day, 0))
+                for day in _day_range(days, offset=days)
             ],
             top_users=[
                 UserCount(
@@ -215,6 +235,29 @@ class AnalyticsService:
             ),
             scores=scores,
         )
+
+    def score_history(self, user_id: str) -> list[ScorePoint]:
+        """Return every stored score for one member, oldest window first."""
+        with closing(connect(self._path)) as connection:
+            rows = connection.execute(
+                """
+                SELECT variable, score, window_start, window_end, model
+                FROM evals
+                WHERE user_id = ?
+                ORDER BY window_end ASC, variable ASC, created_at ASC
+                """,
+                (user_id,),
+            ).fetchall()
+        return [
+            ScorePoint(
+                variable=str(row["variable"]),
+                score=int(row["score"]),
+                window_start=int(row["window_start"]),
+                window_end=int(row["window_end"]),
+                model=str(row["model"]),
+            )
+            for row in rows
+        ]
 
     def network(self, days: int) -> Network:
         """Return the collaboration graph for the dashboard."""
@@ -395,14 +438,33 @@ class AnalyticsService:
         return evidence
 
 
+def _window_totals(connection: sqlite3.Connection, start: int, end: int) -> Totals:
+    row = connection.execute(
+        """
+        SELECT COUNT(*) AS messages,
+               COUNT(DISTINCT author_id) AS users,
+               COUNT(DISTINCT channel_id) AS channels
+        FROM messages
+        WHERE created_at >= ? AND created_at < ? AND is_bot = 0
+        """,
+        (start, end),
+    ).fetchone()
+    return Totals(
+        messages=int(row["messages"]),
+        active_users=int(row["users"]),
+        active_channels=int(row["channels"]),
+    )
+
+
 def _cutoff_ms(days: int) -> int:
     cutoff = datetime.now(UTC) - timedelta(days=days)
     return int(cutoff.timestamp() * 1000)
 
 
-def _day_range(days: int) -> list[str]:
-    today = datetime.now(UTC).date()
-    return [(today - timedelta(days=days - 1 - offset)).isoformat() for offset in range(days)]
+def _day_range(days: int, offset: int = 0) -> list[str]:
+    """Return `days` consecutive UTC dates ending `offset` days before today."""
+    end = datetime.now(UTC).date() - timedelta(days=offset)
+    return [(end - timedelta(days=days - 1 - index)).isoformat() for index in range(days)]
 
 
 def _parse_ids(raw: str) -> list[str]:

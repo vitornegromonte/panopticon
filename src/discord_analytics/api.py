@@ -5,13 +5,14 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlencode
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
-from .schemas import EvalHealth, MemberDetail, Network, Overview
+from .schemas import EvalHealth, MemberDetail, Network, Overview, ScorePoint
 from .services import AnalyticsService
 
 
@@ -49,12 +50,22 @@ def create_app() -> FastAPI:
         return FileResponse(static_dir / "index.html")
 
     @app.get("/member", include_in_schema=False)
-    def member_page() -> FileResponse:
-        return FileResponse(static_dir / "member.html")
+    def member_page(
+        id: str | None = None,
+        days: int | None = None,
+    ) -> RedirectResponse:
+        """Keep old member links working. The dashboard opens the member panel."""
+        params = {}
+        if days is not None:
+            params["days"] = days
+        if id is not None:
+            params["member"] = id
+        return RedirectResponse(f"/?{urlencode(params)}" if params else "/")
 
     @app.get("/network", include_in_schema=False)
-    def network_page() -> FileResponse:
-        return FileResponse(static_dir / "network.html")
+    def network_page() -> RedirectResponse:
+        """Keep old network links working. The dashboard has a network section."""
+        return RedirectResponse("/#network")
 
     @app.get("/api/overview", response_model=Overview)
     def overview(
@@ -76,6 +87,10 @@ def create_app() -> FastAPI:
                 detail={"error": "member_not_found", "user_id": user_id},
             )
         return detail
+
+    @app.get("/api/member/{user_id}/scores", response_model=list[ScorePoint])
+    def member_scores(user_id: str, service: ServiceDep) -> list[ScorePoint]:
+        return service.score_history(user_id)
 
     @app.get("/api/network", response_model=Network)
     def network(

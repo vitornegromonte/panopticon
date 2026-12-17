@@ -26,13 +26,21 @@ class HeatmapCell(BaseModel):
     count: int
 
 
+class Totals(BaseModel):
+    messages: int
+    active_users: int
+    active_channels: int
+
+
 class Overview(BaseModel):
     days: int
     total_messages: int
     active_users: int
     active_channels: int
     avg_length: float
+    previous: Totals
     daily: list[DailyCount]
+    previous_daily: list[DailyCount]
     top_users: list[UserCount]
     top_channels: list[ChannelCount]
     hourly: list[HeatmapCell]
@@ -89,6 +97,14 @@ class NetworkEdge(BaseModel):
     weight: int
     replies: int
     mentions: int
+
+
+class ScorePoint(BaseModel):
+    variable: str
+    score: int
+    window_start: int
+    window_end: int
+    model: str
 
 
 class Network(BaseModel):

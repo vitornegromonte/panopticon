@@ -22,9 +22,9 @@ class Settings(BaseSettings):
     dashboard_host: str = "127.0.0.1"
     dashboard_port: int = 8000
 
-    judge_base_url: str = "http://localhost:11434/v1"
-    judge_model: str = "qwen3:8b"
-    judge_api_key: str = "ollama"
+    judge_base_url: str = "https://openrouter.ai/api/v1"
+    judge_model: str = "openai/gpt-4o-mini"
+    judge_api_key: str = ""
     judge_timeout: float = 180.0
     judge_max_tokens: int = 1500
 

@@ -6,6 +6,8 @@ import hashlib
 import html
 import json
 import logging
+import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -34,6 +36,10 @@ Do not cite ids that are not present.
 """.strip()
 
 CONTENT_LIMIT = 600
+# Rate limits are common on free tiers. Wait and retry before the call fails.
+RATE_LIMIT_RETRIES = 5
+BACKOFF_BASE_SECONDS = 2.0
+MAX_WAIT_SECONDS = 60.0
 
 
 class Variable(BaseModel):
@@ -136,13 +142,17 @@ class Judge:
         api_key: str = "ollama",
         timeout: float = 180.0,
         max_tokens: int = 1500,
+        transport: httpx.BaseTransport | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._model = model
         self._max_tokens = max_tokens
+        self._sleep = sleep
         self._client = httpx.Client(
             base_url=base_url.rstrip("/") + "/",
             timeout=timeout,
             headers={"Authorization": f"Bearer {api_key}"},
+            transport=transport,
         )
 
     def close(self) -> None:
@@ -164,31 +174,53 @@ class Judge:
             try:
                 text = self._complete(prompt)
                 return parse_response(text, rubric, known_ids)
+            except httpx.HTTPStatusError as error:
+                if error.response.status_code == httpx.codes.TOO_MANY_REQUESTS:
+                    raise JudgeError("The judge is still rate limited after waiting.") from error
+                last_error = error
+                log.warning("Judge attempt %d failed: %s", attempt + 1, error)
             except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
                 last_error = error
                 log.warning("Judge attempt %d failed: %s", attempt + 1, error)
         raise JudgeError("The judge did not return valid scores.") from last_error
 
     def _complete(self, prompt: str) -> str:
-        response = self._client.post(
-            "chat/completions",
-            json={
-                "model": self._model,
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": prompt},
-                ],
-                "temperature": 0,
-                "max_tokens": self._max_tokens,
-                "response_format": {"type": "json_object"},
-            },
-        )
+        body = {
+            "model": self._model,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0,
+            "max_tokens": self._max_tokens,
+            "response_format": {"type": "json_object"},
+        }
+        response = self._client.post("chat/completions", json=body)
+        for retry in range(RATE_LIMIT_RETRIES):
+            if response.status_code != httpx.codes.TOO_MANY_REQUESTS:
+                break
+            wait = _retry_delay(response, retry)
+            log.warning("Judge rate limited. Waiting %.0f seconds.", wait)
+            self._sleep(wait)
+            response = self._client.post("chat/completions", json=body)
         response.raise_for_status()
         payload = response.json()
-        content = payload["choices"][0]["message"]["content"]
-        if not isinstance(content, str):
-            raise ValueError("The judge returned no text.")
+        choice = payload["choices"][0]
+        content = choice["message"]["content"]
+        if not isinstance(content, str) or not content:
+            reason = choice.get("finish_reason")
+            raise ValueError(f"The judge returned no text (finish reason: {reason}).")
         return content
+
+
+def _retry_delay(response: httpx.Response, retry: int) -> float:
+    """Use the Retry-After header when it is a number. Else back off exponentially."""
+    header = response.headers.get("Retry-After", "")
+    try:
+        seconds = float(header)
+    except ValueError:
+        seconds = BACKOFF_BASE_SECONDS * 2**retry
+    return min(max(seconds, 0.0), MAX_WAIT_SECONDS)
 
 
 def _iso(timestamp_ms: int) -> str:
